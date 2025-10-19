@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Évaluation Aléatoire Sec.2 - Algèbre</title>
+    <!-- Chargement de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chargement de MathJax V2 pour le rendu LaTeX -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.7/MathJax.js?config=TeX-MML-AM_CHTML"></script>
+    
+    <script>
+        // Configuration MathJax pour les délimiteurs $...$ (en ligne) et $$...$$ (bloc)
+        MathJax.Hub.Config({
+            tex2jax: {
+                inlineMath: [['$','$'], ['\\(','\\)']],
+                displayMath: [['$$','$$'], ['\\[','\\]']],
+                processEscapes: true
+            },
+            // Configuration pour s'assurer que le contenu du bloc MathJax ne dépasse pas la page
+            'HTML-CSS': { linebreaks: { automatic: true, width: "container" } },
+            'SVG': { linebreaks: { automatic: true, width: "container" } }
+        });
+
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        'primary': '#4f46e5', // Indigo-600
+                        'primary-dark': '#4338ca', // Indigo-700
+                        'success': '#10b981', // Emerald-500
+                        'warning': '#f59e0b', // Amber-500
+                        'error': '#ef4444', // Red-500
+                        'error-light': '#fef2f2', // Red-50
+                        'success-light': '#ecfdf5', // Emerald-50
+                        'indigo-50': '#eef2ff'
+                    },
+                    boxShadow: {
+                        'lg': '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
+                        'xl': '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Styles de base et utilitaires */
+        .evaluation-page {
+            max-width: 900px;
+        }
+        .section-title {
+            border-left: 8px solid theme('colors.primary');
+        }
+        
+        /* Style pour les champs de réponse libre */
+        .answer-box {
+            font-family: ui-monospace, monospace;
+            transition: all 0.2s;
+        }
+        .answer-box:focus {
+            outline: none;
+            border-color: theme('colors.primary') !important;
+            box-shadow: 0 0 0 3px theme('colors.primary')/40;
+        }
+        
+        /* Styles pour les options (MCQ, Vrai/Faux) */
+        .option-label {
+            transition: all 0.2s ease-in-out; /* Amélioré: transition plus fluide */
+            position: relative;
+            user-select: none; /* Désactive la sélection de texte */
+            cursor: pointer; 
+            display: flex; /* Assure que le contenu est bien aligné */
+        }
+        .option-label:hover:not(.disabled-option) { 
+            background-color: theme('colors.indigo-50'); 
+            border-color: theme('colors.primary');
+            transform: translateY(-2px); /* Ajout: léger soulèvement pour un feedback interactif */
+        }
+        
+        /* Visuel personnalisé (cache l'input radio/checkbox natif) */
+        .custom-visual {
+            border-width: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            flex-shrink: 0;
+            background-color: white; 
+            border-color: theme('colors.gray.400');
+        }
+        
+        /* --- ÉTATS PRÉ-CORRECTION (Sélection de l'utilisateur) --- */
+
+        /* Le label prend un style de sélection plus clair et distinct du survol */
+        .option-label.is-selected {
+            background-color: #e0e7ff; /* Changé: Indigo-100 pour une sélection plus visible */
+            border-color: theme('colors.primary-dark'); /* Changé: Bordure plus foncée */
+            font-weight: 600; /* Ajout: Police semi-grasse pour accentuer */
+            box-shadow: 0 5px 10px rgba(79, 70, 229, 0.15); /* Amélioré: Ombre plus prononcée et colorée */
+            transform: translateY(-2px); /* Ajout: Garde le soulèvement pour la cohérence */
+        }
+        
+        /* Le visuel (cercle/carré) prend un style de sélection */
+        .selected-visual { 
+            background-color: theme('colors.primary'); 
+            border-color: theme('colors.primary'); 
+        }
+        /* Point blanc pour le radio (QCM/TF) */
+        .custom-radio.selected-visual:after { 
+            content: ''; 
+            width: 8px; 
+            height: 8px; 
+            border-radius: 50%; 
+            background: white; 
+            position: absolute; 
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+        }
+        /* Coche blanc pour le checkbox (futur QCM Multiple) */
+        .custom-checkbox.selected-visual:after { 
+             /* Utilisation d'un pseudo-élément pour simuler la coche légère */
+            content: '';
+            width: 5px;
+            height: 10px;
+            border: solid white;
+            border-width: 0 3px 3px 0;
+            transform: rotate(45deg);
+        }
+
+        /* --- ÉTATS POST-CORRECTION --- */
+        
+        /* Marque de correction : Bonne réponse */
+        .correct-answer-feedback {
+            background-color: theme('colors.success') !important;
+            border-color: theme('colors.success') !important;
+        }
+        /* Marque de correction : Réponse incorrecte de l'utilisateur */
+        .incorrect-answer-feedback {
+            background-color: theme('colors.error') !important; 
+            border-color: theme('colors.error') !important; 
+        }
+
+        /* Apparence de la coche/croix dans le visuel CORRIGÉ */
+        .correct-answer-feedback:after {
+            content: '✓'; 
+            font-size: 14px; 
+            font-weight: bold;
+            color: white;
+            line-height: 1; 
+            position: static; /* Annule le positionnement du dot/check de sélection */
+            transform: none !important;
+        }
+        .incorrect-answer-feedback:after {
+            content: '✕'; 
+            font-size: 14px; 
+            font-weight: bold;
+            color: white;
+            line-height: 1; 
+            position: static;
+            transform: none !important;
+        }
+        
+        /* Feedback sur les options après correction */
+        .option-label.is-user-selected-incorrect {
+            /* Le fond rouge clair pour l'option FAUSSE sélectionnée par l'utilisateur */
+            background-color: theme('colors.error-light');
+            border-color: theme('colors.error');
+        }
+        .option-label.is-correct-missed {
+            /* Le fond vert clair pour l'option CORRECTE non sélectionnée par l'utilisateur */
+            background-color: theme('colors.success-light');
+            border-color: theme('colors.success');
+        }
+        .option-label.disabled-option {
+            cursor: default;
+        }
+
+        /* Masquer les inputs natifs */
+        .hidden-input { display: none; }
+        
+        /* Style pour les blocs de correction MathJax (dans la démarche) */
+        .latex-explanation {
+            font-size: 1rem;
+            line-height: 1.5;
+            padding: 0.5rem 0;
+            max-width: 100%; 
+            overflow-x: auto; 
+        }
+        
+        /* Fixe l'alignement pour les questions libres */
+        .free-form-row {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+        }
+        @media (min-width: 640px) {
+             .free-form-row {
+                flex-direction: row;
+                align-items: center;
+            }
+        }
+        /* Style amélioré pour les Vrai/Faux */
+        .tf-label {
+            min-width: 100px;
+            justify-content: center;
+        }
+
+        /* Pour aligner le MathJax dans les options */
+        .MathJax_Display {
+            margin: 0 !important; /* Retire la marge par défaut de MathJax pour l'alignement */
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex justify-center p-4 sm:p-8 font-sans">
+
+    <div class="evaluation-page bg-white p-6 sm:p-10 rounded-2xl shadow-xl w-full overflow-hidden">
+        <!-- En-tête -->
+        <div class="flex flex-col sm:flex-row justify-between text-sm text-gray-600 mb-6">
+            <span class="mb-2 sm:mb-0">Nom : <span class="border-b-2 border-dashed border-gray-300 w-32 inline-block"></span></span>
+            <span>Groupe : <span class="border-b-2 border-dashed border-gray-300 w-24 inline-block"></span></span>
+        </div>
+
+        <div class="flex flex-col sm:flex-row justify-between items-center mb-6 border-b pb-4">
+            <h1 class="text-3xl font-extrabold text-gray-900">Algèbre & Expression</h1>
+            <!-- Mise à jour pour inclure le pourcentage -->
+            <div id="final-score" class="text-xl font-bold p-3 border-4 border-primary rounded-xl text-primary bg-indigo-50 shadow-lg transition duration-300 min-w-[190px] text-center mt-4 sm:mt-0">Note : 0 / 0 (0%)</div>
+        </div>
+        <h2 class="text-xl font-semibold text-primary mb-8">Évaluation des connaissances - Sec.2</h2>
+
+        <!-- Contenu de l'Évaluation (Généré par JS) -->
+        <div id="evaluation-content">
+            <p class="text-center text-gray-600 italic p-10">Chargement de l'évaluation...</p>
+        </div>
+        
+        <!-- Zone de Score et Boutons d'Action -->
+        <div id="result-message" class="hidden"></div>
+        
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-4 mt-10">
+            <button id="check-button" class="bg-primary hover:bg-primary-dark w-full sm:w-80 transition duration-150 ease-in-out py-3 px-6 rounded-xl text-white font-bold text-lg shadow-md hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-primary/50 disabled:opacity-50 disabled:cursor-not-allowed" onclick="checkAllAnswersAndDisplayScore()" disabled>
+                Vérifier l'Évaluation (Total: 0 Pts)
+            </button>
+            <button id="reset-button" class="bg-gray-600 hover:bg-gray-700 w-full sm:w-80 transition duration-150 ease-in-out py-3 px-6 rounded-xl text-white font-bold text-lg shadow-md hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-gray-600/50 hidden" onclick="resetEvaluation()">
+                Nouvelle Évaluation (Questions Aléatoires)
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- Constantes SVG pour le feedback visuel (CORRECTION) ---
+        // Utilisées uniquement pour les messages textuels de feedback, pas pour les visuels d'options
+        const ICON_CHECK = `<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>`;
+        const ICON_CROSS = `<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>`;
+
+        // --- Variables Globales ---
+        let currentScore = 0;
+        let totalMaxPoints = 0;
+        let isChecked = false;
+        let generatedQuestions = {};
+
+        // Répartition des questions par section
+        const NUM_SECTION1 = 5; // Simplification (Réponse libre)
+        const NUM_SECTION2 = 3; // Équations (MCQ)
+        const NUM_SECTION3 = 6; // Vrai/Faux (Propriétés)
+
+        // Correction: Les expressions mathématiques sont en $...$ mais le texte de la question est en plain text.
+        const TRUE_FALSE_POOL = [
+            ['Le produit de deux nombres négatifs est toujours positif.', true, 1],
+            ['L\'opposé de $-(x + 5)$ est $x + 5$.', true, 1],
+            ['La division par zéro est indéfinie.', true, 1],
+            ['L\'aire d\'un rectangle de côtés $L$ et $w$ est $L \\cdot w$.', true, 1],
+            ['L\'expression $3x + 5$ est un binôme.', true, 1],
+            ['Tout nombre non-nul élevé à la puissance $0$ donne $1$.', true, 1],
+            ['Simplifier $x \\cdot x$ donne $x^2$.', true, 1],
+            ['La factorisation est l\'opération inverse du développement.', true, 1],
+            ['La racine carrée de $x^2$ est toujours $x$.', false, 1], // $\\sqrt{x^2} = |x|$
+            ['Le coefficient de $x$ dans l\'expression $x - 10$ est $1$.', true, 1],
+            ['Le degré du polynôme $4x^3 + 2x^2 + 5$ est $3$.', true, 1],
+            ['L\'expression $\\frac{x}{2} + 1$ est un monôme.', false, 1],
+            ['Dans l\'expression $2x^3 - 5x + 1$, le terme constant est $1$.', true, 1],
+        ];
+
+        // --- Utilitaires ---
+        function getRandomInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+        
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = getRandomInt(0, i);
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function toggleExplanation(targetId) {
+            const el = document.getElementById(targetId);
+            const btn = document.querySelector(`[data-target="${targetId}"]`);
+            if (el.classList.contains('hidden')) {
+                el.classList.remove('hidden');
+                btn.textContent = "Masquer la démarche";
+            } else {
+                el.classList.add('hidden');
+                btn.textContent = "Afficher la démarche (pour révision)";
+            }
+            // MathJax re-rend uniquement si l'élément est rendu visible pour la première fois
+            if (el.dataset.rendered !== 'true') {
+                 renderMath(); 
+                 el.dataset.rendered = 'true';
+            }
+        }
+
+        /**
+         * Demande à MathJax de re-rendre le contenu.
+         */
+        function renderMath() {
+             if (typeof MathJax !== 'undefined') {
+                MathJax.Hub.Queue(["Typeset", MathJax.Hub]);
+            }
+        }
+
+        function formatExponent(exp) {
+            if (exp === 2) return '^2';
+            if (exp === 3) return '^3';
+            if (exp === 4) return '^4';
+            return '';
+        }
+
+        function unformatExponent(str) {
+            return str.replace(/²/g, '^2').replace(/³/g, '^3').replace(/⁴/g, '^4');
+        }
+
+        /**
+         * Normalise l'expression de l'utilisateur pour une comparaison stricte.
+         */
+        function normalizeExpressionString(input) {
+            if (typeof input !== 'string') return '';
+            let normalized = input.toLowerCase().trim();
+            
+            normalized = unformatExponent(normalized);
+            normalized = normalized.replace(/\s+/g, ''); 
+            
+            // Normaliser les opérateurs
+            normalized = normalized.replace(/[\*\•]/g, '*'); 
+            normalized = normalized.replace(/--/g, '+'); 
+            normalized = normalized.replace(/\+-/g, '-'); 
+            
+            // Simplifier l'écriture des puissances (x^1 -> x)
+            normalized = normalized.replace(/x\^1/g, 'x');
+
+            // Enlever les + superflus au début si la réponse est positive (ex: +5x -> 5x)
+            if (normalized.startsWith('+')) {
+                normalized = normalized.substring(1);
+            }
+            
+            return normalized;
+        }
+
+        /**
+         * Génère un affichage lisible de l'expression mathématique pour le corrigé (en LaTeX).
+         */
+        function formatReadableAnswer(answer) {
+            if (typeof answer !== 'string') return answer;
+            // Remplacer les opérateurs simples par leur équivalent LaTeX/lisible
+            return answer.replace(/\*/g, '\\cdot');
+        }
+
+        // --- Générateurs de Questions (Identiques à l'original) ---
+        function generateFreeFormQuestion(index) {
+            const type = getRandomInt(1, 4);
+            let question = '';
+            let answer = '';
+            let explanation = '';
+
+            if (type === 1) { // Simplification de monômes (addition/soustraction)
+                const exp = getRandomInt(2, 4);
+                const c1 = getRandomInt(3, 10);
+                const c2 = getRandomInt(2, 7) * (Math.random() < 0.5 ? 1 : -1);
+                const c3 = getRandomInt(1, 5) * (Math.random() < 0.5 ? 1 : -1);
+                
+                const resultCoef = c1 + c2 + c3;
+                if (resultCoef === 0 || Math.abs(resultCoef) === 1) return generateFreeFormQuestion(index);
+                
+                const expSymbol = formatExponent(exp);
+                
+                const qTerm2 = (c2 >= 0 ? '+' : '') + c2 + 'x' + expSymbol;
+                const qTerm3 = (c3 >= 0 ? '+' : '') + c3 + 'x' + expSymbol;
+                
+                question = `${c1}x${expSymbol} ${qTerm2} ${qTerm3}`;
+                
+                answer = `${resultCoef}x${expSymbol}`;
+                
+                explanation = `
+                    \\text{Pour simplifier, on regroupe les coefficients des termes semblables } (x${expSymbol}) \\text{:}
+                    \\begin{aligned} 
+                    &\\quad (${c1} ${c2 >= 0 ? '+' : ''} ${c2} ${c3 >= 0 ? '+' : ''} ${c3})x${expSymbol} \\\\ 
+                    &= ${resultCoef}x${expSymbol} 
+                    \\end{aligned}
+                `;
+
+            } else if (type === 2) { // Multiplication de monômes
+                const c1 = getRandomInt(2, 5);
+                const c2 = getRandomInt(2, 5);
+                const e1 = getRandomInt(1, 2);
+                const e2 = getRandomInt(1, 2);
+                
+                const expSymbol1 = e1 === 1 ? '' : formatExponent(e1);
+                const expSymbol2 = e2 === 1 ? '' : formatExponent(e2);
+                const finalExpSymbol = formatExponent(e1 + e2);
+
+                question = `(${c1}x${expSymbol1}) \\cdot (${c2}x${expSymbol2})`;
+                answer = `${c1 * c2}x${finalExpSymbol}`;
+                
+                explanation = `
+                    \\text{On multiplie les coefficients et on additionne les exposants (} a^m \\cdot a^n = a^{m+n} \\text{):}
+                    \\begin{aligned} 
+                    &\\quad (${c1} \\cdot ${c2})x^{${e1}+${e2}} \\\\ 
+                    &= ${c1 * c2}x${finalExpSymbol} 
+                    \\end{aligned}
+                `;
+
+            } else if (type === 3) { // Distributivité simple (Monomial * Binomial)
+                const distCoef = getRandomInt(2, 5) * (Math.random() < 0.5 ? 1 : -1);
+                const xCoef = getRandomInt(2, 7);
+                const constant = getRandomInt(2, 7);
+                const sign = Math.random() < 0.5 ? '+' : '-';
+                
+                question = `${distCoef}(${xCoef}x ${sign} ${constant})`;
+                
+                const resultXCoef = distCoef * xCoef;
+                const resultConstant = sign === '+' ? distCoef * constant : distCoef * constant * -1;
+                
+                let answerExpr = resultXCoef + 'x';
+                if (resultConstant !== 0) {
+                     answerExpr += (resultConstant > 0 ? '+' : '') + resultConstant;
+                }
+                answer = normalizeExpressionString(answerExpr);
+                
+                const constantTerm = sign === '+' ? `+ ${constant}` : `- ${constant}`;
+                const resultConstantSign = resultConstant >= 0 ? '+' : '';
+
+                explanation = `
+                    \\text{On applique la distributivité : }
+                    \\begin{aligned} 
+                    &\\quad ${distCoef}(${xCoef}x ${constantTerm}) \\\\ 
+                    &= (${distCoef}) \\cdot (${xCoef}x) ${resultConstantSign} (${distCoef} \\cdot ${sign === '+' ? constant : -constant}) \\\\ 
+                    &= ${resultXCoef}x ${resultConstantSign} ${Math.abs(resultConstant)} 
+                    \\end{aligned}
+                `;
+
+            } else { // Division de monômes
+                const c1 = getRandomInt(10, 20);
+                const c2 = getRandomInt(2, 5);
+                if (c1 % c2 !== 0) return generateFreeFormQuestion(index); 
+                
+                const e1 = getRandomInt(3, 5);
+                const e2 = getRandomInt(1, 2);
+                
+                const finalExp = e1 - e2;
+                const finalExpSymbol = finalExp === 1 ? '' : formatExponent(finalExp);
+                const finalCoef = c1 / c2;
+                const finalX = finalExp === 0 ? '' : 'x';
+
+                question = `\\frac{${c1}x${formatExponent(e1)}}{${c2}x${formatExponent(e2)}}`;
+                answer = `${finalCoef}${finalX}${finalExpSymbol}`;
+                
+                explanation = `
+                    \\text{On divise les coefficients et on soustrait les exposants (} \\frac{a^m}{a^n} = a^{m-n} \\text{) : } 
+                    \\begin{aligned} 
+                    &\\quad \\left( \\frac{${c1}}{${c2}} \\right) x^{${e1}-${e2}} \\\\ 
+                    &= ${finalCoef}x${finalExpSymbol} 
+                    \\end{aligned}
+                `;
+            }
+
+            return { 
+                id: `1-${index}`, 
+                type: 'free', 
+                question: question, // Contient l'expression en LaTeX
+                answer: normalizeExpressionString(answer), 
+                points: 2, 
+                explanation: explanation, // Contient la démarche en LaTeX
+                formattedAnswer: formatReadableAnswer(answer) 
+            };
+        }
+
+        function generateMCQEquation(index) {
+            let A, B, C, xVal;
+            do {
+                A = getRandomInt(2, 8) * (Math.random() < 0.5 ? 1 : -1);
+                xVal = getRandomInt(1, 7) * (Math.random() < 0.5 ? 1 : -1);
+                B = getRandomInt(1, 20) * (Math.random() < 0.5 ? 1 : -1);
+                C = (A * xVal) + B;
+            } while (A === 0 || C === B || xVal === 0 || C === 0);
+
+            const signB = B >= 0 ? '+' : '-';
+            const equation = `${A}x ${signB} ${Math.abs(B)} = ${C}`;
+            const questionText = `Déterminez la valeur de $x$ pour que l'égalité soit vraie : $${equation}$`;
+            const answer = xVal.toString();
+            
+            let options = [answer];
+            
+            options.push((xVal + getRandomInt(1, 3) * (Math.random() < 0.5 ? 1 : -1)).toString()); 
+            options.push(Math.round(((C + B) / A)).toString()); 
+            options.push(Math.round(((C - B) / A * -1)).toString());
+            options.push(getRandomInt(-10, 10).toString());
+
+            options = [...new Set(options)].slice(0, 5);
+            while (options.length < 5) {
+                const distractor = getRandomInt(-10, 10).toString(); 
+                if (!options.includes(distractor) && distractor !== answer) options.push(distractor);
+            }
+            
+            const explanation = `
+                \\text{Pour résoudre } ${A}x ${signB} ${Math.abs(B)} = ${C} \\text{, on isole } x \\text{:}
+                \\begin{aligned}
+                ${A}x &= ${C} ${B >= 0 ? '-' : '+'} ${Math.abs(B)} \\\\
+                ${A}x &= ${C - B} \\\\
+                x &= \\frac{${C - B}}{${A}} \\\\
+                x &= ${xVal}
+                \\end{aligned}
+            `;
+
+            return { id: `2-${index}`, type: 'mcq', question: questionText, options: shuffleArray(options), answer: answer, points: 4, explanation: explanation };
+        }
+
+        // --- Rendu HTML Amélioré ---
+        
+        function renderSectionHeader(title, description) {
+            return `
+                <div class="section-title text-xl font-bold text-gray-800 pl-4 my-8 mt-12 bg-indigo-50 py-3 rounded-r-lg shadow-md border-r-4 border-indigo-700">
+                    ${title} <span class="text-base font-normal text-gray-500">(${description})</span>
+                </div>
+            `;
+        }
+
+        function renderFreeForm(question, index) {
+            const letter = String.fromCharCode(97 + index);
+            const placeholder = 'Ex: 5x^2 - 10';
+            
+            return `
+                <div class="py-4 border-b border-gray-200">
+                    <div class="free-form-row gap-4 mb-3">
+                        <span class="font-bold text-lg w-full sm:w-8 text-left sm:text-right text-gray-700 mr-2 flex-shrink-0">${letter})</span>
+                        <span class="text-lg font-medium text-gray-800 flex-shrink-0 mr-4 mt-1 sm:mt-0 max-w-full overflow-hidden whitespace-normal">
+                            Simplifiez : $${question.question}$
+                        </span>
+                        <input type="text" id="ans-${question.id}" class="answer-box border-2 border-gray-300 p-3 rounded-xl text-lg flex-grow max-w-full sm:max-w-xs transition-colors duration-200" data-id="${question.id}" placeholder="${placeholder}" oninput="updateCheckButtonState()">
+                    </div>
+                    <div id="feedback-container-${question.id}" class="transition-all duration-300 ml-0 sm:ml-10"></div>
+                </div>
+            `;
+        }
+
+        function renderMCQ(question, index) {
+            const letter = String.fromCharCode(97 + index);
+            // Type 'radio' est utilisé, donc un seul choix possible.
+            let optionsHtml = question.options.map((opt, optIndex) => `
+                <label class="option-label border-2 border-gray-300 p-3 rounded-xl items-center bg-white shadow-md w-full sm:w-[calc(50%-0.375rem)] transition-colors duration-200" data-type="radio" onclick="handleVisualSelection(event)">
+                    <input type="radio" name="mcq-${question.id}" value="${opt}" class="hidden-input" />
+                    <span class="custom-radio custom-visual w-6 h-6 rounded-full border-gray-400 mr-3 relative"></span>
+                    <span class="text-gray-700 font-medium text-lg">$${opt}$</span>
+                </label>
+            `).join('');
+
+            return `
+                <div class="p-4 border-b border-gray-200" data-id="${question.id}">
+                    <p class="font-bold text-gray-800 mb-4 text-lg pl-2">Question ${letter}) ${question.question}</p>
+                    <div id="opts-${question.id}" class="flex flex-wrap gap-3 pl-6">
+                        ${optionsHtml}
+                    </div>
+                    <div id="feedback-container-${question.id}" class="mt-4"></div>
+                </div>
+            `;
+        }
+        
+        function renderTrueFalse(question, index) {
+            const letter = String.fromCharCode(97 + index);
+            return `
+                <div class="tf-item-container py-3 border-b border-gray-200 flex flex-col sm:flex-row items-start justify-between transition-all duration-300" data-id="${question.id}">
+                    <div class="flex items-start flex-grow mb-3 sm:mb-0 max-w-full">
+                        <span class="font-bold w-6 text-right text-gray-700 mr-2 flex-shrink-0">${letter})</span>
+                        <span class="text-gray-700 flex-grow text-base pr-4 max-w-full overflow-hidden">${question.question}</span>
+                    </div>
+                    <div class="flex gap-4 font-medium text-gray-700 ml-8 sm:ml-0 flex-shrink-0">
+                        <!-- Option Vrai -->
+                        <label class="option-label tf-label border-2 border-gray-300 rounded-full px-4 py-2 hover:shadow-md" data-value="true" data-type="radio" onclick="handleVisualSelection(event)">
+                            <input type="radio" name="tf-${question.id}" value="true" class="hidden-input" /> 
+                            <span class="custom-radio custom-visual w-5 h-5 rounded-full border-gray-400 mr-2 relative"></span>
+                            <span>Vrai</span>
+                        </label>
+                        <!-- Option Faux -->
+                        <label class="option-label tf-label border-2 border-gray-300 rounded-full px-4 py-2 hover:shadow-md" data-value="false" data-type="radio" onclick="handleVisualSelection(event)">
+                            <input type="radio" name="tf-${question.id}" value="false" class="hidden-input" /> 
+                            <span class="custom-radio custom-visual w-5 h-5 rounded-full border-gray-400 mr-2 relative"></span>
+                            <span>Faux</span>
+                        </label>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- Logique d'Interaction ---
+        function handleVisualSelection(e) {
+            const target = e.target.closest('label'); // Assure qu'on travaille avec le label
+            if (!target || isChecked) return; 
+
+            const input = target.querySelector('input');
+            const name = input.name;
+
+            // Logique pour les radios (QCM et Vrai/Faux)
+            if (input.type === 'radio') {
+                // Réinitialiser les visuels pour le groupe
+                document.querySelectorAll(`input[name="${name}"]`).forEach(inp => {
+                    const parent = inp.closest('label');
+                    const visual = parent.querySelector('.custom-visual');
+                    parent.classList.remove('is-selected');
+                    visual.classList.remove('selected-visual');
+                });
+            } 
+            
+            // Appliquer le style au bouton cliqué et cocher l'input
+            // Toggle pour les checkbox, cocher pour les radios
+            if (input.type === 'checkbox') {
+                input.checked = !input.checked; 
+            } else {
+                input.checked = true;
+            }
+            
+            const visual = target.querySelector('.custom-visual');
+            if (input.checked) {
+                target.classList.add('is-selected');
+                visual.classList.add('selected-visual');
+            } else {
+                target.classList.remove('is-selected');
+                visual.classList.remove('selected-visual');
+            }
+            
+            updateCheckButtonState();
+        }
+
+        function updateCheckButtonState() {
+            const button = document.getElementById('check-button');
+            const allQuestions = Object.values(generatedQuestions).flat();
+            let isAnyAnswered = false;
+
+            for (const q of allQuestions) {
+                if (q.type === 'free') {
+                    const input = document.getElementById(`ans-${q.id}`);
+                    if (input && input.value.trim().length > 0) {
+                        isAnyAnswered = true;
+                        break;
+                    }
+                } else if (q.type === 'mcq' || q.type === 'bool') {
+                    // Vérifie si au moins un input radio/checkbox de ce groupe est coché
+                    if (document.querySelector(`input[name*="${q.id}"]:checked`)) {
+                        isAnyAnswered = true;
+                        break;
+                    }
+                }
+            }
+            button.disabled = !isAnyAnswered;
+        }
+
+        function renderEvaluation() {
+            const mainContainer = document.getElementById('evaluation-content');
+            
+            try {
+                generatedQuestions = {};
+                currentScore = 0;
+                totalMaxPoints = 0;
+                isChecked = false;
+
+                const sections = [
+                    { name: 'section1', num: NUM_SECTION1, generator: generateFreeFormQuestion, renderer: renderFreeForm, title: '1 : Simplification de Monômes et Polynômes', desc: `${NUM_SECTION1} questions, 2 points chacune (Réponse Libre)` },
+                    { name: 'section2', num: NUM_SECTION2, generator: generateMCQEquation, renderer: renderMCQ, title: '2 : Résolution d\'Équation Linéaire', desc: `${NUM_SECTION2} questions, 4 points chacune (Choix Multiple)` },
+                ];
+                
+                sections.forEach(sec => {
+                    const qs = [];
+                    for (let i = 0; i < sec.num; i++) {
+                        const q = sec.generator(i + 1);
+                        qs.push(q);
+                        totalMaxPoints += q.points;
+                    }
+                    generatedQuestions[sec.name] = qs;
+                });
+
+                // Section 3: Vrai ou Faux
+                const tfPool = shuffleArray([...TRUE_FALSE_POOL]);
+                const tfQuestions = tfPool.slice(0, NUM_SECTION3).map((fact, i) => {
+                    const q = { id: `3-${i + 1}`, type: 'bool', question: fact[0], answer: fact[1].toString(), points: fact[2] };
+                    totalMaxPoints += q.points;
+                    return q;
+                });
+                generatedQuestions.section3 = tfQuestions;
+                
+                mainContainer.innerHTML = `
+                    ${renderSectionHeader(sections[0].title, sections[0].desc)}
+                    <div class="px-2 space-y-4">${generatedQuestions.section1.map((q, i) => sections[0].renderer(q, i)).join('')}</div>
+                    
+                    ${renderSectionHeader(sections[1].title, sections[1].desc)}
+                    <div class="px-2 flex flex-col gap-4">${generatedQuestions.section2.map((q, i) => sections[1].renderer(q, i)).join('')}</div>
+
+                    ${renderSectionHeader('3 : Propriétés et Terminologie Algébrique', `${NUM_SECTION3} propositions, 1 point chacune (Vrai ou Faux)`)}
+                    <div class="px-2 flex flex-col">${generatedQuestions.section3.map((q, i) => renderTrueFalse(q, i)).join('')}</div>
+                `;
+                
+                document.getElementById('check-button').textContent = `Vérifier l'Évaluation (Total: ${totalMaxPoints} Pts)`;
+                document.getElementById('final-score').textContent = `Note : 0 / ${totalMaxPoints} (0%)`;
+                document.getElementById('check-button').classList.remove('hidden');
+                document.getElementById('reset-button').classList.add('hidden');
+                document.getElementById('result-message').classList.add('hidden');
+                document.getElementById('check-button').disabled = true;
+
+                renderMath(); 
+
+            } catch (error) {
+                console.error("ERREUR CRITIQUE DANS renderEvaluation:", error);
+                mainContainer.innerHTML = '<p class="text-center text-error font-bold p-10 bg-red-100 rounded-xl">Échec d\'exécution du script de génération. Le contenu ne peut pas être affiché.</p>';
+            }
+        }
+
+        function checkAllAnswersAndDisplayScore() {
+            if (isChecked) return; 
+            isChecked = true;
+            currentScore = 0;
+
+            document.getElementById('check-button').classList.add('hidden');
+            document.getElementById('reset-button').classList.remove('hidden');
+            
+            const allQuestions = Object.values(generatedQuestions).flat();
+
+            allQuestions.forEach(q => {
+                let isCorrect = false;
+                const feedbackContainer = document.getElementById(`feedback-container-${q.id}`);
+
+                if (q.type === 'free') { 
+                    const input = document.getElementById(`ans-${q.id}`);
+                    const userAnswer = normalizeExpressionString(input.value);
+                    const correctAnswer = q.answer;
+                    const formattedExpectedAnswer = q.formattedAnswer; 
+
+                    isCorrect = userAnswer === correctAnswer;
+                    
+                    input.disabled = true;
+                    input.classList.remove('border-gray-300', 'focus:ring-primary/50');
+                    input.classList.add('font-bold', isCorrect ? 'border-success' : 'border-error');
+                    
+                    let feedbackHtml = '';
+                    if (isCorrect) {
+                        feedbackHtml = `
+                            <div class="flex items-center text-success font-semibold py-2">
+                                ${ICON_CHECK} Correct ! (${q.points} pts)
+                            </div>
+                        `;
+                    } else {
+                        feedbackHtml = `
+                            <div class="feedback-box bg-error-light border-l-4 border-error p-3 rounded-r-lg shadow-md mt-2">
+                                <p class="font-semibold text-error flex items-center mb-1">
+                                    ${ICON_CROSS} Réponse incorrecte. (0 pts)
+                                </p>
+                                <div class="text-sm">
+                                    <p class="mb-2 font-medium text-gray-700">La réponse attendue (forme simplifiée) était :</p>
+                                    <div class="p-3 bg-white rounded border border-gray-200 text-lg font-mono overflow-x-auto shadow-inner">
+                                        $$${formattedExpectedAnswer}$$
+                                    </div>
+                                    <button onclick="toggleExplanation('expl-${q.id}')" class="text-primary hover:text-primary-dark mt-2 text-sm font-semibold toggle-explanation focus:outline-none" data-target="expl-${q.id}">
+                                        Afficher la démarche (pour révision)
+                                    </button>
+                                    <div id="expl-${q.id}" class="hidden mt-2 p-3 bg-indigo-50 border-l-4 border-primary rounded-r-lg text-gray-700">
+                                        <p class="font-semibold mb-1">Démarche complète :</p>
+                                        <div class="latex-explanation">$$${q.explanation}$$</div> 
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }
+                    feedbackContainer.innerHTML = feedbackHtml;
+
+                } else if (q.type === 'mcq') { 
+                    const selected = document.querySelector(`input[name="mcq-${q.id}"]:checked`);
+                    const userAnswer = selected ? selected.value : null;
+                    const optionsLabels = document.querySelectorAll(`[data-id="${q.id}"] .option-label`);
+                    
+                    // Désactiver toutes les options
+                    optionsLabels.forEach(label => {
+                        label.classList.add('disabled-option');
+                        label.style.cursor = 'default';
+                        
+                        // Réinitialiser le style de sélection utilisateur (pour être sûr)
+                        label.classList.remove('is-selected');
+                        label.querySelector('.custom-visual').classList.remove('selected-visual');
+                    });
+
+                    // Logique d'affichage des coches/croix et des fonds
+                    optionsLabels.forEach(label => {
+                        const input = label.querySelector('input');
+                        const visual = label.querySelector('.custom-visual');
+                        
+                        const isThisTheCorrectAnswer = input.value === q.answer;
+                        const isThisTheUserAnswer = input.value === userAnswer;
+                        
+                        if (isThisTheUserAnswer) {
+                            label.classList.add('font-bold'); // Met en gras la réponse choisie
+                        }
+
+                        // 1. Marquer la BONNE réponse en vert (priorité)
+                        if (isThisTheCorrectAnswer) {
+                            // Si l'utilisateur l'a eue, on ne met pas le fond clair (juste vert foncé)
+                            if (!isThisTheUserAnswer) {
+                                label.classList.add('is-correct-missed'); // Fond vert clair si manquée
+                            }
+                            visual.classList.add('correct-answer-feedback'); // Coche verte
+                        } 
+                        
+                        // 2. Si l'utilisateur a répondu FAUX, marquer sa réponse en rouge
+                        if (isThisTheUserAnswer && !isThisTheCorrectAnswer) {
+                            label.classList.add('is-user-selected-incorrect'); // Fond rouge clair
+                            visual.classList.add('incorrect-answer-feedback'); // Croix rouge
+                        }
+                    });
+
+                    let feedbackHtml = '';
+                    if (selected) {
+                        isCorrect = selected.value === q.answer;
+                        if (isCorrect) {
+                            feedbackHtml = `<div class="p-3 bg-success-light border-l-4 border-success rounded-r-lg text-success font-semibold flex items-center shadow-md">${ICON_CHECK} Correct ! (${q.points} pts)</div>`;
+                        } else {
+                            feedbackHtml = `
+                                <div class="p-3 bg-error-light border-l-4 border-error rounded-r-lg text-error font-semibold flex items-center shadow-md">
+                                    ${ICON_CROSS} Incorrect. (0 pts) 
+                                </div>
+                            `;
+                        }
+                        // Ajouter l'explication
+                        feedbackHtml += `
+                            <button onclick="toggleExplanation('expl-${q.id}')" class="text-primary hover:text-primary-dark mt-2 text-sm font-semibold toggle-explanation focus:outline-none" data-target="expl-${q.id}">
+                                Afficher la démarche (pour révision)
+                            </button>
+                            <div id="expl-${q.id}" class="hidden mt-2 p-3 bg-indigo-50 border-l-4 border-primary rounded-r-lg text-gray-700 shadow-md">
+                                <p class="font-semibold mb-1">Démarche complète :</p>
+                                <div class="latex-explanation">$$${q.explanation}$$</div>
+                            </div>
+                        `;
+                    } else {
+                        feedbackHtml = `<div class="p-3 bg-gray-100 border-l-4 border-gray-400 rounded-r-lg text-gray-600 font-semibold">Non répondu. (0 pts)</div>`;
+                    }
+                    feedbackContainer.innerHTML = feedbackHtml;
+
+
+                } else if (q.type === 'bool') { 
+                    const selected = document.querySelector(`input[name="tf-${q.id}"]:checked`);
+                    const userAnswer = selected ? selected.value : null;
+                    const questionItem = document.querySelector(`.tf-item-container[data-id="${q.id}"]`);
+                    
+                    // Désactiver tous les boutons radio et labels
+                    document.querySelectorAll(`input[name="tf-${q.id}"]`).forEach(radio => radio.disabled = true); 
+                    const labels = document.querySelectorAll(`[data-id="${q.id}"] .option-label`);
+                    labels.forEach(label => {
+                        label.classList.add('disabled-option');
+                        label.classList.remove('is-selected'); // Retirer le style de sélection indigo
+                        label.querySelector('.custom-visual').classList.remove('selected-visual');
+                    });
+                    
+                    if (selected) {
+                        isCorrect = userAnswer === q.answer;
+                        
+                        questionItem.classList.add('p-3', isCorrect ? 'bg-success-light' : 'bg-red-100');
+                        questionItem.style.borderLeft = isCorrect ? '4px solid ' + tailwind.config.theme.extend.colors.success : '4px solid ' + tailwind.config.theme.extend.colors.error;
+
+                        const userLabel = selected.closest('label');
+                        const userVisual = userLabel.querySelector('.custom-visual');
+                        
+                        const correctLabel = document.querySelector(`input[name="tf-${q.id}"][value="${q.answer}"]`).closest('label');
+                        
+                        // 1. Marquer la BONNE réponse en vert (avec coche)
+                        correctLabel.classList.add('is-correct-missed');
+                        correctLabel.querySelector('.custom-visual').classList.add('correct-answer-feedback');
+                        correctLabel.classList.add('font-bold');
+                        
+                        // 2. Si l'utilisateur a répondu FAUX, marquer sa réponse en rouge (avec croix)
+                        if (!isCorrect) {
+                            userLabel.classList.add('is-user-selected-incorrect');
+                            userVisual.classList.add('incorrect-answer-feedback');
+                            userLabel.classList.add('font-bold');
+
+                            const isTrue = q.answer === 'true';
+                            questionItem.innerHTML += `
+                                <div class="text-sm p-2 mt-2 rounded text-gray-800 w-full bg-red-200 border border-error">
+                                    <span class="font-semibold text-error">Réponse incorrecte.</span> La réponse correcte était : **${isTrue ? 'Vrai' : 'Faux'}**.
+                                </div>
+                            `;
+                        } else {
+                            // Si c'est correct, on peut s'assurer que le fond du label n'est pas trop clair s'il est déjà en vert
+                            userLabel.classList.remove('is-correct-missed');
+                        }
+                    } else {
+                        questionItem.classList.add('p-3', 'bg-gray-100');
+                        questionItem.style.borderLeft = '4px solid ' + tailwind.config.theme.extend.colors.warning;
+                        questionItem.innerHTML += `<div class="text-xs italic p-1 mt-1 rounded text-gray-600 w-full bg-gray-300">Non répondu.</div>`;
+                    }
+                }
+
+                if (isCorrect) currentScore += q.points;
+            });
+
+            updateScoreDisplay();
+            renderMath(); // Re-rendu pour le cas où de nouvelles explications ont été ajoutées
+        }
+
+        function resetEvaluation() {
+            renderEvaluation();
+        }
+
+        function updateScoreDisplay() {
+            let percentage = (currentScore / totalMaxPoints) * 100;
+            const percentageText = totalMaxPoints > 0 ? ` (${percentage.toFixed(0)}%)` : '';
+            
+            document.getElementById('final-score').textContent = `Note : ${currentScore} / ${totalMaxPoints}${percentageText}`;
+            
+            const scoreDiv = document.getElementById('final-score');
+            scoreDiv.classList.remove('border-primary', 'border-success', 'border-warning', 'border-error', 'text-primary', 'text-success', 'text-warning', 'text-error');
+            
+            const messageDiv = document.getElementById('result-message');
+            if (isChecked) {
+                let message = `Votre score final est de **${currentScore}** sur **${totalMaxPoints}** (${percentage.toFixed(0)}%).`;
+                let className = '';
+
+                if (percentage >= 80) {
+                    message += ' **Bravo !** Maîtrise excellente des concepts ! 🎉';
+                    className = 'bg-success-light text-success border-2 border-success';
+                    scoreDiv.classList.add('border-success', 'text-success');
+                } else if (percentage >= 50) {
+                    message += ' **Bon travail !** Quelques notions restent à revoir. 👍';
+                    className = 'bg-yellow-100 text-warning border-2 border-warning';
+                    scoreDiv.classList.add('border-warning', 'text-warning');
+                } else {
+                    message += ' Il est temps de revoir ces bases d\'algèbre. 🧐';
+                    className = 'bg-red-100 text-error border-2 border-error';
+                    scoreDiv.classList.add('border-error', 'text-error');
+                }
+
+                messageDiv.className = `p-4 mt-6 rounded-xl text-center font-bold shadow-lg ${className}`;
+                messageDiv.innerHTML = message;
+                messageDiv.classList.remove('hidden');
+            } else {
+                scoreDiv.classList.add('border-primary', 'text-primary'); // Couleur par défaut avant correction
+            }
+        }
+
+        // --- Démarrage immédiat du script ---
+        document.addEventListener('DOMContentLoaded', () => {
+            renderEvaluation();
+        });
+    </script>
+</body>
+</html>
+
